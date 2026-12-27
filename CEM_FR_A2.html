@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr" translate="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="google" content="notranslate">
+<title>Français parlé A2 – C.E.M</title>
+<style>
+body{font-family:Arial,sans-serif;margin:0;padding:2px;background:#f4f6f8;color:#111}
+.card,#pages{max-width:700px;margin:0 auto 10px}
+.card{background:#fff;border-radius:10px;padding:12px;box-sizing:border-box}
+canvas{display:block;width:100%;aspect-ratio:210/297;background:#fff;margin-bottom:10px}
+.son{background:#fff;border-radius:10px;padding:8px;margin-bottom:4px;font-size:14px}
+.son audio{display:block;width:100%;margin-top:4px}
+h1{font-size:20px;text-align:center;margin:10px 0 4px}
+h2{font-size:17px}
+.mg{text-align:center;margin-top:0;color:#444}
+</style>
+</head>
+<body>
+<h1>FRANÇAIS PARLÉ A2</h1>
+<p class="mg">(Teny frantsay fampiasa am-bava)</p>
+<div class="card">
+<p>🇫🇷 : Voici le cours de français parlé A2. Suivez bien les instructions !</p>
+<p>🇲🇬 : Indro ny cours de français parlé A2. Araho tsara ny toromarika !</p>
+<h2>OBJECTIFS – TANJONA</h2>
+<ul>
+<li>Parler du passé et de ses projets (Miresaka ny lasa sy ny fikasana).</li>
+<li>Demander son chemin et comparer (Manontany lalana sy mampitaha).</li>
+<li>Parler de la santé et du travail (Miresaka fahasalamana sy asa).</li>
+<li>Donner son opinion et des conseils (Maneho hevitra sy manome torohevitra).</li>
+</ul>
+<p id="etat">Chargement…</p>
+</div>
+<div id="pages"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+var etat = document.getElementById("etat");
+
+// numéro de page : noms des audios
+var AUDIOS = {};
+function ajouter(page, nom) { (AUDIOS[page] = AUDIOS[page] || []).push(nom); }
+for (var i = 0; i < 8; i++) {          // leçons S01 à S08
+  var l = "A2_S0" + (i + 1) + "_", p = 111 + i * 10;
+  ajouter(p + 1, l + "Vocabulaire");
+  ajouter(p + 2, l + "Dialogue1");
+  ajouter(p + 3, l + "Dialogue2");
+  ajouter(p + 9, l + "Listening");
+  ajouter(p + 9, l + "Reading");
+}
+for (var j = 0; j < 8; j++) {          // thèmes Extra01 à Extra08
+  var x = "A2_Extra0" + (j + 1) + "_", q = 191 + j * 2;
+  ajouter(q, x + "Vocabulaire");
+  ajouter(q, x + "Dialogue");
+  ajouter(q + 1, x + "Listening");
+  ajouter(q + 1, x + "Reading");
+}
+
+// compare les noms sans tenir compte de « (page 8) », des espaces et des accents
+function cle(nom) {
+  return nom.replace(/\.mp3$/i, "").replace(/\(.*?\)/g, "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace("listening", "ecoute").replace("reading", "lecture")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+// liste réelle des fichiers du dépôt
+var FICHIERS = {};
+var liste = fetch("https://api.github.com/repos/cemcoursdexpertdemada-code/Cem-/contents")
+  .then(function (r) { return r.json(); })
+  .then(function (f) {
+    f.forEach(function (x) { if (/\.mp3$/i.test(x.name)) FICHIERS[cle(x.name)] = x.name; });
+  })
+  .catch(function () {});
+
+function lecteur(nom, page) {
+  var bloc = document.createElement("div");
+  bloc.className = "son";
+  var fr = nom.replace("Listening", "Écoute").replace("Reading", "Lecture");
+  bloc.textContent = "🔊 " + fr.split("_").pop().replace(/(\d)$/, " $1");
+  var a = document.createElement("audio");
+  a.controls = true;
+  a.preload = "none";
+  bloc.appendChild(a);
+  liste.then(function () {
+    var vrai = FICHIERS[cle(nom)];
+    var noms = vrai ? [vrai] : [fr + "(page " + (page - 105) + ").mp3", fr + " (page " + (page - 105) + ").mp3", fr + ".mp3"];
+    var source;
+    noms.forEach(function (n) {
+      source = document.createElement("source");
+      source.src = encodeURIComponent(n);
+      a.appendChild(source);
+    });
+    source.addEventListener("error", function () { bloc.textContent = "Audio pas encore disponible : " + fr; });
+  });
+  return bloc;
+}
+
+// un seul audio à la fois
+document.addEventListener("play", function (e) {
+  document.querySelectorAll("audio").forEach(function (a) { if (a !== e.target) a.pause(); });
+}, true);
+
+pdfjsLib.getDocument({ url: "CEM_Francais_Parle_A1_A2.pdf", isEvalSupported: false }).promise.then(function (pdf) {
+  var vue = new IntersectionObserver(function (entrees) {
+    entrees.forEach(function (e) {
+      var c = e.target;
+      if (!e.isIntersecting) { c.width = 1; c.height = 1; c.dataset.fait = ""; return; }
+      if (c.dataset.fait) return;
+      c.dataset.fait = "1";
+      pdf.getPage(Number(c.dataset.n)).then(function (page) {
+        var taille = c.clientWidth * 4 / page.getViewport({ scale: 1 }).width;
+        var v = page.getViewport({ scale: taille });
+        c.width = v.width;
+        c.height = v.height;
+        page.render({ canvasContext: c.getContext("2d"), viewport: v });
+      });
+    });
+  }, { rootMargin: "300px 0px" });
+
+  for (var n = 112; n <= 206; n++) {      // pages 112 à 206
+    var c = document.createElement("canvas");
+    c.dataset.n = n;
+    (AUDIOS[n] || []).forEach(function (nom) { document.getElementById("pages").appendChild(lecteur(nom, n)); });
+    document.getElementById("pages").appendChild(c);
+    vue.observe(c);
+  }
+  etat.textContent = "";
+}).catch(function () {
+  etat.textContent = "Le manuel ne s’est pas chargé. Vérifiez la connexion, puis rouvrez la page.";
+});
+</script>
+</body>
+</html>
